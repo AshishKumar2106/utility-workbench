@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "bill-split",
+    "title": "Split the Bill",
+    "description": "Split a household bill equally or by weights, with exact cent totals."
+  },
+  {
+    "slug": "unit-converter",
+    "title": "Unit Converter",
+    "description": "Convert length, mass, volume and temperature offline."
+  },
+  {
+    "slug": "habit-tracker",
+    "title": "Habit Calendar",
+    "description": "Track recurring habits in a private seven-day grid."
+  },
+  {
+    "slug": "packing-list",
+    "title": "Packing Checklist",
+    "description": "Plan quantities, track packed items and export a trip list."
+  },
+  {
+    "slug": "unit-price",
+    "title": "Unit Price Compare",
+    "description": "Compare pack sizes fairly by price per kilogram, litre or piece."
+  },
+  {
+    "slug": "subscription-calendar",
+    "title": "Renewal Calendar",
+    "description": "Generate subscription renewal dates and export an offline calendar file."
+  }
+]

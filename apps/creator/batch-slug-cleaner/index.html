@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Batch Slug & Filename Cleaner</title><meta name="description" content="Clean a list of titles into URL slugs or consistent file names, with duplicate names numbered automatically."><style>*{box-sizing:border-box} :root{--ink:#161e23;--paper:#f3f1e9;--muted:#4a5b60;--card:#fffef9;--line:#d5d8d1;--accent:#10644e} body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--paper);color:var(--ink)}main{width:min(850px,100% - 32px);margin:36px auto 50px}.stamp{font:700 .72rem system-ui;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin:0 0 18px}h1{font-size:clamp(2.3rem,8vw,4.4rem);letter-spacing:-.066em;line-height:1;margin:0 0 14px}p{margin:0 0 24px}.lead{max-width:55ch;color:var(--muted)}.panel{border:1px solid var(--line);border-radius:20px;padding:clamp(16px,4vw,28px);background:var(--card)}.row{display:flex;gap:12px;flex-wrap:wrap}.row>label{flex:1 1 135px}label{display:block;font-weight:650;margin:0 0 16px}textarea,input,select{display:block;width:100%;margin-top:6px;background:white;color:var(--ink);border:1px solid #9da7a4;border-radius:9px;padding:10px 12px;font:inherit}textarea{resize:vertical;min-height:125px}textarea[readonly]{background:#f6f7f4}input[type=checkbox]{display:inline !important;width:auto;margin:0 6px 0 0;accent-color:var(--accent)}button,a.download{display:inline-block;text-decoration:none;font:650 1rem system-ui;border:1px solid transparent;border-radius:9px;background:var(--accent);color:white;padding:10px 15px;cursor:pointer}button.alt,a.download{background:white;color:var(--accent);border-color:var(--accent)}button[disabled]{opacity:.5;cursor:default}:focus-visible{outline:3px solid #9f4f14;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stat{margin:18px 0 12px;min-height:1.55em;color:var(--muted)}.stat[data-error=true]{color:#a0241c}.tip{display:block;font-size:.84rem;color:var(--muted);margin:5px 0 0;font-weight:400}.preview{max-width:100%;max-height:310px;object-fit:contain;background:#eee;border-radius:8px}.foot{font-size:.82rem;color:var(--muted);margin-top:18px}[hidden]{display:none!important}</style></head>
+<body><main><p class="stamp">Creator tools / local utility</p><h1>Batch Slug & Filename Cleaner</h1><p class="lead">Clean a list of titles into URL slugs or consistent file names, with duplicate names numbered automatically.</p><section class="panel"><form id="form"><label>Titles or filenames, one per line<textarea id="source" rows="6"></textarea></label><div class="row"><label>Mode<select id="mode"><option value="slug">URL slug</option><option value="file">Filename (keep file extension)</option></select></label><label>Word separator<select id="separator"><option value="-">Hyphen (-)</option><option value="_">Underscore (_)</option></select></label></div><label><input type="checkbox" id="unicode" checked>Keep non-Latin letters and accents</label><div class="actions"><button type="submit">Run tool</button><button class="alt" id="example" type="button">Load example</button></div></form><p class="stat" role="status" id="status"></p><label>Result<textarea id="output" readonly rows="5"></textarea></label><div class="actions"><button class="alt" id="copy" type="button" disabled>Copy result</button><button class="alt" id="save" type="button" disabled>Download result</button></div></section><p class="foot">Runs on this device. Your input isn’t uploaded.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+const status=(s='',bad=false)=>{$('status').textContent=s;$('status').dataset.error=String(bad);};
+const value=id=>$(id).value;
+function output(s){$('output').value=s;for(const id of ['copy','save'])if($(id))$(id).disabled=!s;}
+async function copy(){const el=$('output');try{await navigator.clipboard.writeText(el.value);status('Copied.');}catch{el.focus();el.select();status('Text selected. Use your device’s Copy action.');}}
+function download(s,name,mime='text/plain;charset=utf-8'){const url=URL.createObjectURL(new Blob([s],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function slugify(s,sep,keep){
+ let x=s.normalize(keep?'NFKC':'NFKD').toLowerCase();
+ if(!keep)x=x.replace(/\p{M}/gu,'').replace(/[^\x00-\x7F]/g,' ');
+ x=x.replace(/['’]/g,'').replace(/[^\p{L}\p{M}\p{N}]+/gu,sep);
+ return x.replace(/^[\p{M}_-]+|[_-]+$/gu,'');
+}
+function clean(source,mode,sep,keep){
+ if(!['slug','file'].includes(mode)||!['-','_'].includes(sep))throw Error('Choose a supported option.');
+ const seen=new Set(), lines=source.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let duplicates=0,untitled=0;if(!lines.length)throw Error('Enter one or more names.');
+ const names=lines.map(s=>{
+  const ext=mode==='file'?s.match(/(?<!^)\.([a-z0-9]{1,10})$/i):null;
+  let stem=slugify(ext?s.slice(0,-ext[0].length):s,sep,keep);
+  if(!stem){stem='untitled';untitled++;}
+  if(mode==='file'&&/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(stem))stem='file'+sep+stem;
+  const tail=ext?ext[0].toLowerCase():'';
+  let out=stem+tail,j=1;while(seen.has(out))out=stem+sep+(++j)+tail;
+  if(j>1)duplicates++;seen.add(out);return out;
+ });
+ return {text:names.join('\n'),count:names.length,duplicates,untitled};
+}
+
+$('form').addEventListener('submit',e=>{e.preventDefault();try{const r=clean(value('source'),value('mode'),value('separator'),$('unicode').checked);output(r.text);status(r.count+' cleaned · '+r.duplicates+' duplicates numbered · '+r.untitled+' untitled fallbacks');}catch(err){output('');status(err.message,true);}});
+$('example').addEventListener('click',()=>{$('source').value='My First Reel.MP4\nMy First Reel.MP4\nCafé Morning.jpg\nपहली कहानी.png';$('mode').value='file';$('separator').value='-';$('unicode').checked=true;$('form').requestSubmit();});
+$('copy').addEventListener('click',copy);
+$('save').addEventListener('click',()=>download(value('output'),"cleaned-names.txt"));
+</script></body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>SRT Timeline Offset</title><meta name="description" content="Shift a whole subtitle file earlier or later, then download a corrected SRT."><style>*{box-sizing:border-box} :root{--ink:#161e23;--paper:#f3f1e9;--muted:#4a5b60;--card:#fffef9;--line:#d5d8d1;--accent:#10644e} body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--paper);color:var(--ink)}main{width:min(850px,100% - 32px);margin:36px auto 50px}.stamp{font:700 .72rem system-ui;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin:0 0 18px}h1{font-size:clamp(2.3rem,8vw,4.4rem);letter-spacing:-.066em;line-height:1;margin:0 0 14px}p{margin:0 0 24px}.lead{max-width:55ch;color:var(--muted)}.panel{border:1px solid var(--line);border-radius:20px;padding:clamp(16px,4vw,28px);background:var(--card)}.row{display:flex;gap:12px;flex-wrap:wrap}.row>label{flex:1 1 135px}label{display:block;font-weight:650;margin:0 0 16px}textarea,input,select{display:block;width:100%;margin-top:6px;background:white;color:var(--ink);border:1px solid #9da7a4;border-radius:9px;padding:10px 12px;font:inherit}textarea{resize:vertical;min-height:125px}textarea[readonly]{background:#f6f7f4}input[type=checkbox]{display:inline !important;width:auto;margin:0 6px 0 0;accent-color:var(--accent)}button,a.download{display:inline-block;text-decoration:none;font:650 1rem system-ui;border:1px solid transparent;border-radius:9px;background:var(--accent);color:white;padding:10px 15px;cursor:pointer}button.alt,a.download{background:white;color:var(--accent);border-color:var(--accent)}button[disabled]{opacity:.5;cursor:default}:focus-visible{outline:3px solid #9f4f14;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stat{margin:18px 0 12px;min-height:1.55em;color:var(--muted)}.stat[data-error=true]{color:#a0241c}.tip{display:block;font-size:.84rem;color:var(--muted);margin:5px 0 0;font-weight:400}.preview{max-width:100%;max-height:310px;object-fit:contain;background:#eee;border-radius:8px}.foot{font-size:.82rem;color:var(--muted);margin-top:18px}[hidden]{display:none!important}</style></head>
+<body><main><p class="stamp">Creator tools / local utility</p><h1>SRT Timeline Offset</h1><p class="lead">Shift a whole subtitle file earlier or later, then download a corrected SRT.</p><section class="panel"><form id="form"><label>Open a subtitle file<input id="file" type="file" accept=".srt,text/plain"></label><label>Subtitle text<textarea id="source" rows="6"></textarea><span class="tip">Or paste the contents of an SRT file here.</span></label><label>Offset (seconds)<input id="offset" type="number" step="0.001" value="-1" required><span class="tip">Positive delays captions; negative moves them earlier. Cues that end at or before zero are removed.</span></label><div class="actions"><button type="submit">Run tool</button><button class="alt" id="example" type="button">Load example</button></div></form><p class="stat" role="status" id="status"></p><label>Shifted subtitles<textarea id="output" readonly rows="5"></textarea></label><div class="actions"><button class="alt" id="copy" type="button" disabled>Copy result</button><button class="alt" id="save" type="button" disabled>Download result</button></div></section><p class="foot">Runs on this device. Your input isn’t uploaded.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+const status=(s='',bad=false)=>{$('status').textContent=s;$('status').dataset.error=String(bad);};
+const value=id=>$(id).value;
+function output(s){$('output').value=s;for(const id of ['copy','save'])if($(id))$(id).disabled=!s;}
+async function copy(){const el=$('output');try{await navigator.clipboard.writeText(el.value);status('Copied.');}catch{el.focus();el.select();status('Text selected. Use your device’s Copy action.');}}
+function download(s,name,mime='text/plain;charset=utf-8'){const url=URL.createObjectURL(new Blob([s],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function stamp(h,m,s,ms){return ((+h*60 + +m)*60 + +s)*1000 + +ms;}
+function fmt(ms){const two=n=>String(n).padStart(2,'0');return two(Math.floor(ms/3600000))+':'+two(Math.floor(ms/60000)%60)+':'+two(Math.floor(ms/1000)%60)+','+String(ms%1000).padStart(3,'0');}
+function shift(s,offset){
+ if(!s.trim())throw Error('Add at least one subtitle cue.');
+ if(!Number.isFinite(offset)||Math.abs(offset)>86400)throw Error('Enter a numeric offset within 24 hours (86,400 seconds).');
+ const delta=Math.round(offset*1000);let trimmed=0,dropped=0;
+ const cues=s.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/);
+ const shifted=[];
+ for(const [i,cue] of cues.entries()){
+  const lines=cue.split('\n');const timing=lines[0].includes('-->')?lines.shift():/^\d+$/.test(lines[0].trim())?lines.splice(0,2)[1]:undefined;
+  const m=timing?.trim().match(/^(\d{2,5}):([0-5]\d):([0-5]\d)[,.](\d{3})\s*-->\s*(\d{2,5}):([0-5]\d):([0-5]\d)[,.](\d{3})(.*)$/);
+  if(!m||!lines.some(x=>x.trim()))throw Error('Cue '+(i+1)+' has invalid timing or missing text.');
+  const a=stamp(...m.slice(1,5))+delta,b=stamp(...m.slice(5,9))+delta;
+  if(b<=a)throw Error('Cue '+(i+1)+' ends before or at its start.');
+  if(b<=0){dropped++;continue;}if(a<0)trimmed++;
+  shifted.push([shifted.length+1,fmt(Math.max(0,a))+' --> '+fmt(b)+m[9],...lines].join('\n'));
+ }
+ return {srt:shifted.length?shifted.join('\n\n')+'\n':'',count:shifted.length,trimmed,dropped};
+}
+
+$('form').addEventListener('submit',e=>{e.preventDefault();try{const r=shift(value('source'),Number(value('offset')));output(r.srt);status(r.count+' kept · '+r.trimmed+' clipped at zero · '+r.dropped+' removed');}catch(err){output('');status(err.message,true);}});
+$('example').addEventListener('click',()=>{$('source').value='1\n00:00:00,500 --> 00:00:01,750\nHello there!\n\n2\n00:00:02,000 --> 00:00:03,500\nWatch the timing.';$('offset').value='-1';$('form').requestSubmit();});
+$('file').addEventListener('change',async ()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>5*1024*1024)throw Error('Choose an SRT smaller than 5 MB.');$('source').value=await file.text();status('File loaded. Choose an offset and run the tool.');output('');}catch(err){status(err.message,true);}});
+
+$('copy').addEventListener('click',copy);
+$('save').addEventListener('click',()=>download(value('output'),"shifted-subtitles.srt"));
+</script></body></html>

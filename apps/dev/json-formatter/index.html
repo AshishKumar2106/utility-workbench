@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Validate JSON, clean up indentation, and jump straight to any nested value."><title>JSON Tree Formatter</title><style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#f7f7fc;--muted:#b6b8cc;--line:#3b4056;--bg:#14172a;--accent:#b1f3dd}
+body{color:var(--ink);background:#101124;font:16px/1.55 system-ui,sans-serif;margin:0} a{color:var(--accent)} main{width:min(100% - 34px,1000px);margin:clamp(30px,8vw,85px) auto} .eyebrow{font:bold 12px/1.5 ui-monospace,monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)} h1{font-size:clamp(35px,8vw,66px);letter-spacing:-.065em;line-height:1;margin:.2em 0} .lead{max-width:60ch;color:var(--muted);margin:1em 0 1.8em} .panel{border:1px solid var(--line);border-radius:22px;background:var(--bg);padding:clamp(15px,3vw,28px)} .row{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))} label:not(.check){display:grid;gap:5px;font-weight:650} input,select,textarea,button{font:inherit} input:not([type=checkbox]),select,textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;padding:.65em .8em;color:var(--ink);background:#101223} textarea{min-height:10rem;font:14px/1.5 ui-monospace,monospace;resize:vertical} textarea.short{min-height:5rem} button{background:#22283e;border:1px solid #536080;border-radius:999px;padding:8px 16px;color:var(--ink);cursor:pointer} button.primary{background:var(--accent);color:#10261d;border-color:var(--accent);font-weight:750} button:hover{filter:brightness(1.15)} :focus-visible{outline:3px solid #7fe1ff;outline-offset:3px} .actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.check{display:inline-flex;align-items:center;gap:.35em} .muted,footer{color:var(--muted);font-size:.9rem} .status{min-height:1.5em;margin:0 0 8px;color:var(--accent)} .status[data-error=true]{color:#ffbfbf} pre{margin:0;min-height:3em;max-height:36rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);background:#101223;border-radius:10px} footer{margin-top:16px} code,pre{font-family:ui-monospace,monospace}
+</style></head><body>
+<main><div class="eyebrow">Developer tools / offline</div><h1>JSON Tree Formatter</h1><p class="lead">Validate JSON, clean up indentation, and jump straight to any nested value.</p>
+<section class="panel"><form id="form" novalidate><label>JSON to format<textarea id="input" spellcheck="false" placeholder='{"project": "Orchard", "checks": [true, false]}'></textarea></label><div class="actions"><label>Indentation<select id="indent"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="0">Compact</option></select></label></div><div class="actions"><button class="primary" type="submit">Validate and format</button><button id="sample" type="button">Load example</button><button id="copy" type="button">Copy output</button><button id="download" type="button">Download</button></div></form><label>Jump to value (JSON Pointer)<select id="path" disabled></select></label><small class="muted">Format first, then choose a branch. /~1 represents a key containing /; /~0 escapes ~ within a key.</small><p id="status" class="status" role="status" aria-live="polite"></p><pre id="output" tabindex="0" aria-label="Output"></pre></section><footer>Runs entirely in this tab. Nothing is uploaded or saved by the app.</footer></main>
+<script id="core">
+function jsonSegment(s){return String(s).replace(/~/g,'~0').replace(/\//g,'~1')}
+function flatten(root,limit=2000){const list=[];const stack=[{label:'$ (root)',path:'',value:root}];while(stack.length&&list.length<limit){const item=stack.pop();list.push(item);if(item.value!==null&&typeof item.value==='object'){const keys=Object.keys(item.value);for(let n=keys.length-1;n>=0;n--){const k=keys[n];const path=item.path+'/'+jsonSegment(k);stack.push({label:path,path,value:item.value[k]});}}}return list;}
+</script><script>
+const by=id=>document.getElementById(id);
+function status(message,error=false){by('status').textContent=message;by('status').dataset.error=error}
+function setup(run,sample,{filename='output.txt',current=()=>by('output').textContent,clear=()=>{}}={}){
+  const safe=()=>{try{run()} catch(e){by('output').textContent='';clear();status(e.message,true)}};
+  by('form').addEventListener('submit',e=>{e.preventDefault();safe()});
+  by('sample').addEventListener('click',()=>{sample();safe()});
+  const copy=document.getElementById('copy');if(copy)copy.addEventListener('click',async()=>{
+    const output=current();if(!output){status('Nothing to copy yet.',true);return}
+    try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(output);status('Copied to clipboard.');}
+    catch{const t=document.createElement('textarea');t.value=output;t.setAttribute('readonly','');t.style.position='fixed';t.style.left='-9999px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();if(ok)status('Copied to clipboard.');else{const selection=getSelection();const range=document.createRange();range.selectNodeContents(by('output'));selection.removeAllRanges();selection.addRange(range);status('Output selected. Press Ctrl+C or use your device’s Copy command.');}}
+  });
+  const down=document.getElementById('download');if(down)down.addEventListener('click',()=>{
+    const output=current();if(!output){status('Nothing to download yet.',true);return}const name=typeof filename==='function'?filename():filename;
+    const href=URL.createObjectURL(new Blob([output],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),2500);status('Download started.');
+  });
+}
+
+let branches=[];
+function show(){const i=Number(by('path').value);by('output').textContent=JSON.stringify(branches[i].value,null,Number(by('indent').value));status('Showing '+branches[i].label+'.');}
+by('path').addEventListener('change',show);
+setup(()=>{
+ const data=JSON.parse(by('input').value);branches=flatten(data);const menu=by('path');menu.replaceChildren();
+ branches.forEach((x,i)=>{const opt=document.createElement('option');opt.value=i;opt.textContent=x.label;menu.append(opt);});menu.disabled=false;show();
+ if(branches.length===2000)status('Showing root. Branch menu limited to the first 2,000 values.');
+},()=>{by('input').value='{"project":"Orchard","settings":{"build":{"target":"browser"}},"checks":[true,false]}';by('indent').value=2;},
+{filename:'formatted.json',clear:()=>{by('path').replaceChildren();by('path').disabled=true;}});
+</script></body></html>

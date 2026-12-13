@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Renewal Calendar</title><meta name="description" content="Generate subscription renewal dates and export an offline calendar file."><meta name="theme-color" content="#163b30"><style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f3f4ed;color:#182a22;--b:#cbd3c8;--paper:#fff;--ink:#182a22;--soft:#445a50;--brand:#196244;--muted:#edf4ea}
+*{box-sizing:border-box}body{margin:0}header{background:#163b30;color:#f4f6ed;padding:clamp(1.5rem,6vw,4rem) max(5vw,calc((100vw - 930px)/2));border-bottom:5px solid #bed987}header p{max-width:43rem;margin:.5rem 0 0;line-height:1.5;color:#e1eee8}header h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3rem 0 0;letter-spacing:-.05em}.eyebrow{letter-spacing:.13em;text-transform:uppercase;font-size:.77rem;font-weight:800;color:#c6e489}
+main,footer{max-width:990px;margin:auto;padding:1.5rem 5vw}main{display:grid;gap:1rem}section{background:var(--paper);border:1px solid var(--b);padding:clamp(1rem,3vw,1.55rem);border-radius:16px}h2{font-size:1.28rem;margin:0 0 .7rem}p{line-height:1.5}form,.flow{display:grid;gap:.9rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:.85rem}label{font-weight:650;display:grid;gap:.35rem}button,input,select,textarea{font:inherit}input:not([type=checkbox]),select,textarea{color:var(--ink);background:white;border:1px solid #a9b3aa;border-radius:9px;padding:.63rem .72rem;width:100%;min-height:44px}textarea{resize:vertical;line-height:1.5}button{border:1px solid transparent;background:var(--brand);color:white;padding:.68rem .95rem;cursor:pointer;border-radius:9px;font-weight:700;min-height:44px}button.secondary{background:var(--muted);border-color:#c8d8c8;color:var(--ink)}button[disabled]{opacity:.5;cursor:not-allowed}:focus-visible{outline:3px solid #d17b22;outline-offset:2px}.actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}.helper,footer,.muted{color:var(--soft);font-size:.91rem}.helper{margin:0}.results{display:grid;gap:.5rem;min-height:1.5rem}.results p{margin:.2rem 0}.row{background:#f2f6f0;border:1px solid #dce6dc;border-radius:10px;padding:.75rem;display:flex;align-items:center;justify-content:space-between;gap:.55rem;overflow-wrap:anywhere}.row>span:first-child{min-width:0}.big{font-size:clamp(1.55rem,4vw,2.2rem);font-weight:800;overflow-wrap:anywhere}.error{color:#a32820;font-weight:700;margin:0}.error:empty{display:none}details{margin-top:.7rem}summary{cursor:pointer;min-height:28px}table{border-collapse:collapse;width:100%;text-align:start}caption{text-align:left;margin-bottom:.5rem}th,td{padding:.42rem .32rem;border-bottom:1px solid #dce6dc}td button{padding:.3rem;min-width:28px;min-height:36px}th span{font-size:.7em}input[type=checkbox]{width:1.25rem;height:1.25rem;accent-color:#196244}.habit{min-width:390px}.scroll{overflow:auto}.habit th:first-child{width:42%;min-width:6rem}.habit tr td:first-child{overflow-wrap:anywhere}.done{text-decoration:line-through;color:#42594a}.status{margin:0;font-weight:650}.splitgroup{margin:0;min-width:0;border:1px solid var(--b);padding:.75rem;border-radius:9px}.splitgroup legend{font-weight:700}.list-controls{flex-shrink:0;display:flex;gap:.4rem;align-items:center} @media(max-width:430px){.actions button{flex-grow:1}.row{align-items:flex-start}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;background:#14221c;color:#eff6f1;--b:#486158;--paper:#20352b;--ink:#eff6f1;--soft:#cae0d3;--brand:#86d2aa;--muted:#2b493b}button{color:#12251c}input:not([type=checkbox]),select,textarea{background:#182b22}.row{background:#213e30;border-color:#456559}.error{color:#ffc8c0}.done{color:#b3ccbe}}
+</style></head>
+<body>
+<header><div class="eyebrow">Field Kit / Planning</div><h1>Renewal Calendar</h1><p>Generate subscription renewal dates and export an offline calendar file.</p></header>
+<main><section><h2>Add a renewal schedule</h2><form id="renew-form">
+<label>Subscription name<input id="name" maxlength="80" required placeholder="Internet plan"></label>
+<div class="grid"><label>First date to include<input id="start" type="date" min="1900-01-01" max="2190-12-31" required></label>
+<label>Repeats<select id="repeat"><option value="1">Monthly</option><option value="3">Quarterly</option><option value="6">Every six months</option><option value="12">Yearly</option></select></label>
+<label>Dates to generate<input id="count" type="number" value="6" min="1" max="36" step="1" required></label></div>
+<p class="helper">Month-end dates move to the last day of a shorter month, then return to the original day when possible.</p><div><button>Add to calendar</button></div>
+</form></section>
+<section><h2>Renewal dates</h2><div class="results" id="renew-list"></div><p id="notice" class="helper" role="status"></p>
+<button class="secondary" id="export" type="button">Download all dates (.ics)</button>
+<p class="helper">The download contains all-day events, not alerts. Import it into a calendar of your choice. Downloading or importing again does not remove older events.</p></section>
+<p id="error" class="error" role="alert"></p></main>
+<footer>Works offline. Input is not sent anywhere. Apps that save data use this browser only.</footer>
+<noscript><p>Enable JavaScript to use this tool.</p></noscript>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const value = id => byId(id).value.trim();
+const fail = message => { byId('error').textContent = message || ''; };
+const handle = (id, fn) => byId(id).addEventListener('submit', event => {
+  event.preventDefault(); fail('');
+  try { fn(event); } catch (error) { fail(error.message); }
+});
+const on = (id, type, fn) => byId(id).addEventListener(type, fn);
+function el(tag,text='',cls='') {
+  const n=document.createElement(tag);
+  n.textContent=text;
+  if(cls) n.className=cls;
+  return n;
+}
+function btn(text,action,label='') {
+  const n=el('button',text,'secondary');
+  n.type='button'; n.addEventListener('click',action);
+  if(label)n.setAttribute('aria-label',label);
+  return n;
+}
+function dateKey(date) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()].map((v,i)=>String(v).padStart(i?2:4,'0')).join('-');
+}
+function readState(key,fallback) {
+  try { let raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function setState(key,data) {
+  try { localStorage.setItem(key,JSON.stringify(data)); return ''; }
+  catch { return 'Browser storage is unavailable. This session still works, but changes will not survive a reload.'; }
+}
+function download(name,txt,mime='text/plain;charset=utf-8') {
+  const url=URL.createObjectURL(new Blob([txt],{type:mime}));
+  const a=el('a'); a.href=url; a.download=name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function minor(raw) {
+  const s=String(raw).trim();
+  const m=/^(0|[1-9]\d{0,7})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) throw new Error('Enter a nonnegative amount with up to two decimal places.');
+  return BigInt(m[1])*100n + BigInt((m[2] || '').padEnd(2,'0'));
+}
+function fixedAmount(n) { return String(n/100n)+'.'+String(n%100n).padStart(2,'0'); }
+
+const renewalKey='field-kit.subscription-calendar.v1';
+const raw=readState(renewalKey,[]);
+let renewals=Array.isArray(raw)?raw.filter(x=>{
+  try {schedule(x.start,x.interval,x.count);return typeof x.name==='string'&&/^[a-z0-9-]+$/.test(x.id);}catch{return false;}
+}).slice(0,30):[];
+const shortDay=new Intl.DateTimeFormat(undefined,{timeZone:'UTC',year:'numeric',month:'short',day:'numeric'});
+function schedule(key,step,count){
+  if(![1,3,6,12].includes(step)||!Number.isInteger(count)||count<1||count>36)throw new Error('Pick a valid interval and 1 to 36 dates.');
+  const m=/^(19\d\d|20\d\d|21[0-8]\d|2190)-(\d\d)-(\d\d)$/.exec(key);
+  if(!m)throw new Error('Choose a date from 1900 through 2190.');
+  const y=+m[1], mo=+m[2]-1, d=+m[3];
+  const cap=(year,month)=>new Date(Date.UTC(year,month+1,0)).getUTCDate();
+  if(mo<0||mo>11||d<1||d>cap(y,mo))throw new Error('Choose a valid first date.');
+  return Array.from({length:count},(_,i)=>{
+    const t=mo+i*step, yy=y+Math.floor(t/12), mm=t%12, dd=Math.min(d,cap(yy,mm));
+    return [yy,mm+1,dd].map(n=>String(n).padStart(2,'0')).join('-');
+  });
+}
+function escapeIcs(s){return s.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');}
+function foldIcs(line){
+  const encoder=new TextEncoder();let current='', length=0;const parts=[];
+  for(const codepoint of line){
+    const size=encoder.encode(codepoint).length;
+    if(length+size>75){parts.push(current);current=' ';length=1;}
+    current+=codepoint;length+=size;
+  }
+  parts.push(current);return parts.join('\r\n');
+}
+function makeIcs(entries,when=new Date()) {
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Field Kit//Renewal Calendar//EN','CALSCALE:GREGORIAN'];
+  const stamp=when.toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
+  for(const row of entries)for(const key of schedule(row.start,row.interval,row.count)){
+    const d=key.replace(/-/g,'');
+    lines.push('BEGIN:VEVENT','UID:'+row.id+'-'+d+'@field-kit.local','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+d,'SUMMARY:'+escapeIcs(row.name+' renewal'),'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.map(foldIcs).join('\r\n')+'\r\n';
+}
+function renewSave(){byId('notice').textContent=setState(renewalKey,renewals);}
+function renewRender(){
+  const box=byId('renew-list');box.replaceChildren();
+  if(!renewals.length)box.append(el('p','No schedules added yet.'));
+  for(const row of renewals){
+    const dates=schedule(row.start,row.interval,row.count);
+    const details=el('details'), top=el('summary',row.name+' · '+dates.length+' date'+(dates.length===1?'':'s'));
+    const list=el('ol');
+    for(const date of dates)list.append(el('li',shortDay.format(new Date(date+'T12:00:00Z'))));
+    const remove=btn('Remove schedule',()=>{
+      renewals=renewals.filter(r=>r.id!==row.id);renewSave();renewRender();
+    },'Remove '+row.name);
+    details.append(top,list,remove);box.append(details);
+  }
+  byId('export').disabled=renewals.length===0;
+}
+handle('renew-form',()=>{
+  const name=value('name'), start=value('start'), count=Number(value('count')), interval=Number(value('repeat'));
+  if(!name)throw new Error('Enter a subscription name.');
+  if(renewals.length>=30)throw new Error('This calendar holds up to 30 schedules.');
+  schedule(start,interval,count);
+  renewals.push({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name,start,interval,count});
+  byId('name').value=''; renewSave();renewRender();
+  const latest=byId('renew-list').lastElementChild;if(latest)latest.open=true;
+});
+on('export','click',()=>download('renewal-calendar.ics',makeIcs(renewals),'text/calendar;charset=utf-8'));
+byId('start').value=dateKey(new Date());renewRender();
+
+</script>
+</body></html>

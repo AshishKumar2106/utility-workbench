@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "csv-reconcile",
+    "title": "CSV Key Reconciler",
+    "description": "Compare two CSV lists by one or more columns to find missing, duplicate and blank keys."
+  },
+  {
+    "slug": "csv-column-profiler",
+    "title": "CSV Column Profiler",
+    "description": "Get row counts, blanks, unique values, inferred types and example values for every column."
+  },
+  {
+    "slug": "list-dedupe",
+    "title": "List Dedupe",
+    "description": "Remove repeated lines while keeping their first appearance, with optional case and whitespace cleanup."
+  },
+  {
+    "slug": "excel-two-key-join",
+    "title": "Excel Two-Key Join Builder",
+    "description": "Build an XLOOKUP formula that matches two columns simultaneously without concatenation collisions."
+  },
+  {
+    "slug": "invoice-due-buckets",
+    "title": "Due-Date Bucket Tracker",
+    "description": "Bucket a list of invoice due dates into overdue, due today and upcoming, using a date you choose."
+  },
+  {
+    "slug": "meeting-action-items",
+    "title": "Meeting Action Formatter",
+    "description": "Turn rough owner, task and due-date lines into a copy-ready checklist, with missing details flagged."
+  }
+]

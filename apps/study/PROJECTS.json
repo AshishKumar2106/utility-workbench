@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "flashcard-desk",
+    "title": "Flashcard Desk",
+    "description": "Build a deck, flip through it, and take your cards with you as a JSON file."
+  },
+  {
+    "slug": "focus-clock",
+    "title": "Focus Clock",
+    "description": "Alternate a configurable focus block and short break. Pause and resume without losing track."
+  },
+  {
+    "slug": "grade-target",
+    "title": "Grade Target",
+    "description": "Estimate the average score you need across your remaining coursework to hit a target."
+  },
+  {
+    "slug": "weekly-study-plan",
+    "title": "Weekly Study Plan",
+    "description": "Give each subject a time slot, catch overlaps, and mark each session complete."
+  },
+  {
+    "slug": "notes-checklist",
+    "title": "Notes to Checklist",
+    "description": "Paste rough notes, clean repeated lines, and turn them into a checklist you can export."
+  },
+  {
+    "slug": "recall-quiz",
+    "title": "Recall Quiz",
+    "description": "Turn your own questions into a multiple-choice test, then review the questions you missed."
+  }
+]

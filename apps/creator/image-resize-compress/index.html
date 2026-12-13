@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Image Resize & Compress</title><meta name="description" content="Resize photos to fit a width and height, remove embedded photo metadata, and export a new copy."><style>*{box-sizing:border-box} :root{--ink:#161e23;--paper:#f3f1e9;--muted:#4a5b60;--card:#fffef9;--line:#d5d8d1;--accent:#10644e} body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--paper);color:var(--ink)}main{width:min(850px,100% - 32px);margin:36px auto 50px}.stamp{font:700 .72rem system-ui;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin:0 0 18px}h1{font-size:clamp(2.3rem,8vw,4.4rem);letter-spacing:-.066em;line-height:1;margin:0 0 14px}p{margin:0 0 24px}.lead{max-width:55ch;color:var(--muted)}.panel{border:1px solid var(--line);border-radius:20px;padding:clamp(16px,4vw,28px);background:var(--card)}.row{display:flex;gap:12px;flex-wrap:wrap}.row>label{flex:1 1 135px}label{display:block;font-weight:650;margin:0 0 16px}textarea,input,select{display:block;width:100%;margin-top:6px;background:white;color:var(--ink);border:1px solid #9da7a4;border-radius:9px;padding:10px 12px;font:inherit}textarea{resize:vertical;min-height:125px}textarea[readonly]{background:#f6f7f4}input[type=checkbox]{display:inline !important;width:auto;margin:0 6px 0 0;accent-color:var(--accent)}button,a.download{display:inline-block;text-decoration:none;font:650 1rem system-ui;border:1px solid transparent;border-radius:9px;background:var(--accent);color:white;padding:10px 15px;cursor:pointer}button.alt,a.download{background:white;color:var(--accent);border-color:var(--accent)}button[disabled]{opacity:.5;cursor:default}:focus-visible{outline:3px solid #9f4f14;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stat{margin:18px 0 12px;min-height:1.55em;color:var(--muted)}.stat[data-error=true]{color:#a0241c}.tip{display:block;font-size:.84rem;color:var(--muted);margin:5px 0 0;font-weight:400}.preview{max-width:100%;max-height:310px;object-fit:contain;background:#eee;border-radius:8px}.foot{font-size:.82rem;color:var(--muted);margin-top:18px}[hidden]{display:none!important}</style></head>
+<body><main><p class="stamp">Creator tools / local utility</p><h1>Image Resize & Compress</h1><p class="lead">Resize photos to fit a width and height, remove embedded photo metadata, and export a new copy.</p><section class="panel"><form id="form"><label>Local photo<input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="tip">JPEG, PNG, WebP or GIF; uses a still frame for animated files. Maximum input file size: 25 MB.</span></label><div class="row"><label>Maximum width<input id="width" type="number" min="1" max="4096" value="1200" required></label><label>Maximum height<input id="height" type="number" min="1" max="4096" value="1200" required></label></div><div class="row"><label>Output format<select id="format"><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option><option value="image/png">PNG</option></select></label><label>JPEG / WebP quality (%)<input id="quality" type="number" min="10" max="100" value="80" required><span class="tip">PNG ignores quality. JPEG uses a white background for transparency.</span></label></div><div class="actions"><button type="submit">Run tool</button><button class="alt" id="example" type="button">Load example</button></div></form><p class="stat" role="status" id="status"></p><img id="photo" class="preview" alt="Preview of the resized image" hidden><div class="actions" style="margin-top:10px"><a id="download" class="download" hidden>Download resized image</a></div></section><p class="foot">Runs on this device. Your input isn’t uploaded.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+const status=(s='',bad=false)=>{$('status').textContent=s;$('status').dataset.error=String(bad);};
+const value=id=>$(id).value;
+function output(s){$('output').value=s;for(const id of ['copy','save'])if($(id))$(id).disabled=!s;}
+async function copy(){const el=$('output');try{await navigator.clipboard.writeText(el.value);status('Copied.');}catch{el.focus();el.select();status('Text selected. Use your device’s Copy action.');}}
+function download(s,name,mime='text/plain;charset=utf-8'){const url=URL.createObjectURL(new Blob([s],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function fit(w,h,maxW,maxH){if([w,h,maxW,maxH].some(x=>!Number.isFinite(x)||x<1))throw Error('Image dimensions must be positive.');
+ const r=Math.min(1,maxW/w,maxH/h);return [Math.max(1,Math.round(w*r)),Math.max(1,Math.round(h*r))];}
+function canvasBlob(c,type,quality){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('This browser could not export the image.')),type,quality));}
+function draw(w,h){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas;}
+function units(b){return b<1024?b+' B':b<1024*1024?(b/1024).toFixed(1)+' KiB':(b/(1024*1024)).toFixed(2)+' MiB';}
+let example=null,current='',generation=0;
+
+$('file').addEventListener('change',()=>{example=null;generation++;status('Choose your sizing and format, then run the tool.');$('photo').hidden=true;$('download').hidden=true;});
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();const own=++generation;if(current){URL.revokeObjectURL(current);current='';}$('download').hidden=true;$('photo').hidden=true;
+ let bitmap;
+ try{
+  const file=$('file').files[0]||example;
+  if(!file)throw Error('Choose a photo or load the sample.');
+  if(file.size>25*1024*1024)throw Error('Input must be 25 MB or less.');
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type))throw Error('Choose a JPEG, PNG, WebP or GIF file.');
+  status('Processing image…');
+  bitmap=await createImageBitmap(file);
+  if(own!==generation)return;
+  const [w,h]=fit(bitmap.width,bitmap.height,Number(value('width')),Number(value('height')));
+  const c=draw(w,h),ctx=c.getContext('2d');if(!ctx)throw Error('Canvas is unavailable in this browser.');
+  const type=value('format');if(type==='image/jpeg'){ctx.fillStyle='white';ctx.fillRect(0,0,w,h);}
+  ctx.drawImage(bitmap,0,0,w,h);
+  const newFile=await canvasBlob(c,type,Number(value('quality'))/100);
+  if(own!==generation)return;
+  const ext={'image/png':'png','image/webp':'webp','image/jpeg':'jpg'}[newFile.type]||'png';current=URL.createObjectURL(newFile);
+  $('photo').src=current;$('photo').hidden=false;
+  $('download').href=current;$('download').download='resized-image.'+ext;$('download').hidden=false;
+  status(bitmap.width+' × '+bitmap.height+' → '+w+' × '+h+' · '+units(file.size)+' → '+units(newFile.size)+(newFile.type===type?'':' · Format fallback: '+ext.toUpperCase())+(newFile.size>file.size?' · Output is larger. Try a lower quality or smaller dimensions.':''));
+ }catch(err){if(own===generation)status(err.message||'Unable to decode that image.',true);}finally{bitmap?.close();}
+});
+$('example').addEventListener('click',async ()=>{
+ const own=++generation;
+ try{const c=draw(1600,1000),ctx=c.getContext('2d');
+ const g=ctx.createLinearGradient(0,0,1600,1000);g.addColorStop(0,'#124e4a');g.addColorStop(1,'#e8ad71');
+ ctx.fillStyle=g;ctx.fillRect(0,0,1600,1000);ctx.fillStyle='#fff';ctx.font='bold 112px system-ui';
+ ctx.fillText('Offline image demo',110,540);
+ const demo=await canvasBlob(c,'image/png');
+ if(own!==generation)return;example=demo;$('file').value='';$('form').requestSubmit();
+ }catch(err){if(own===generation)status(err.message,true);}
+});
+
+</script></body></html>

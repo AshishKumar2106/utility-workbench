@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unit Converter</title><meta name="description" content="Convert length, mass, volume and temperature offline."><meta name="theme-color" content="#163b30"><style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f3f4ed;color:#182a22;--b:#cbd3c8;--paper:#fff;--ink:#182a22;--soft:#445a50;--brand:#196244;--muted:#edf4ea}
+*{box-sizing:border-box}body{margin:0}header{background:#163b30;color:#f4f6ed;padding:clamp(1.5rem,6vw,4rem) max(5vw,calc((100vw - 930px)/2));border-bottom:5px solid #bed987}header p{max-width:43rem;margin:.5rem 0 0;line-height:1.5;color:#e1eee8}header h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3rem 0 0;letter-spacing:-.05em}.eyebrow{letter-spacing:.13em;text-transform:uppercase;font-size:.77rem;font-weight:800;color:#c6e489}
+main,footer{max-width:990px;margin:auto;padding:1.5rem 5vw}main{display:grid;gap:1rem}section{background:var(--paper);border:1px solid var(--b);padding:clamp(1rem,3vw,1.55rem);border-radius:16px}h2{font-size:1.28rem;margin:0 0 .7rem}p{line-height:1.5}form,.flow{display:grid;gap:.9rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:.85rem}label{font-weight:650;display:grid;gap:.35rem}button,input,select,textarea{font:inherit}input:not([type=checkbox]),select,textarea{color:var(--ink);background:white;border:1px solid #a9b3aa;border-radius:9px;padding:.63rem .72rem;width:100%;min-height:44px}textarea{resize:vertical;line-height:1.5}button{border:1px solid transparent;background:var(--brand);color:white;padding:.68rem .95rem;cursor:pointer;border-radius:9px;font-weight:700;min-height:44px}button.secondary{background:var(--muted);border-color:#c8d8c8;color:var(--ink)}button[disabled]{opacity:.5;cursor:not-allowed}:focus-visible{outline:3px solid #d17b22;outline-offset:2px}.actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}.helper,footer,.muted{color:var(--soft);font-size:.91rem}.helper{margin:0}.results{display:grid;gap:.5rem;min-height:1.5rem}.results p{margin:.2rem 0}.row{background:#f2f6f0;border:1px solid #dce6dc;border-radius:10px;padding:.75rem;display:flex;align-items:center;justify-content:space-between;gap:.55rem;overflow-wrap:anywhere}.row>span:first-child{min-width:0}.big{font-size:clamp(1.55rem,4vw,2.2rem);font-weight:800;overflow-wrap:anywhere}.error{color:#a32820;font-weight:700;margin:0}.error:empty{display:none}details{margin-top:.7rem}summary{cursor:pointer;min-height:28px}table{border-collapse:collapse;width:100%;text-align:start}caption{text-align:left;margin-bottom:.5rem}th,td{padding:.42rem .32rem;border-bottom:1px solid #dce6dc}td button{padding:.3rem;min-width:28px;min-height:36px}th span{font-size:.7em}input[type=checkbox]{width:1.25rem;height:1.25rem;accent-color:#196244}.habit{min-width:390px}.scroll{overflow:auto}.habit th:first-child{width:42%;min-width:6rem}.habit tr td:first-child{overflow-wrap:anywhere}.done{text-decoration:line-through;color:#42594a}.status{margin:0;font-weight:650}.splitgroup{margin:0;min-width:0;border:1px solid var(--b);padding:.75rem;border-radius:9px}.splitgroup legend{font-weight:700}.list-controls{flex-shrink:0;display:flex;gap:.4rem;align-items:center} @media(max-width:430px){.actions button{flex-grow:1}.row{align-items:flex-start}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;background:#14221c;color:#eff6f1;--b:#486158;--paper:#20352b;--ink:#eff6f1;--soft:#cae0d3;--brand:#86d2aa;--muted:#2b493b}button{color:#12251c}input:not([type=checkbox]),select,textarea{background:#182b22}.row{background:#213e30;border-color:#456559}.error{color:#ffc8c0}.done{color:#b3ccbe}}
+</style></head>
+<body>
+<header><div class="eyebrow">Field Kit / Measurement</div><h1>Unit Converter</h1><p>Convert length, mass, volume and temperature offline.</p></header>
+<main><section><h2>Conversion</h2><form id="convert-form"><div class="grid">
+<label>Category<select id="type"><option value="length">Length</option><option value="mass">Mass</option><option value="volume">Volume</option><option value="temp">Temperature</option></select></label>
+<label>Value<input id="number" required inputmode="decimal" value="100" maxlength="40"></label></div>
+<div class="grid"><label>From<select id="from"></select></label><label>To<select id="to"></select></label></div>
+<div class="actions"><button>Convert</button><button class="secondary" id="swap" type="button">Swap units</button></div>
+</form></section><section><h2>Converted value</h2><div class="results" id="result" aria-live="polite"></div></section>
+<p id="error" class="error" role="alert"></p></main>
+<footer>Works offline. Input is not sent anywhere. Apps that save data use this browser only.</footer>
+<noscript><p>Enable JavaScript to use this tool.</p></noscript>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const value = id => byId(id).value.trim();
+const fail = message => { byId('error').textContent = message || ''; };
+const handle = (id, fn) => byId(id).addEventListener('submit', event => {
+  event.preventDefault(); fail('');
+  try { fn(event); } catch (error) { fail(error.message); }
+});
+const on = (id, type, fn) => byId(id).addEventListener(type, fn);
+function el(tag,text='',cls='') {
+  const n=document.createElement(tag);
+  n.textContent=text;
+  if(cls) n.className=cls;
+  return n;
+}
+function btn(text,action,label='') {
+  const n=el('button',text,'secondary');
+  n.type='button'; n.addEventListener('click',action);
+  if(label)n.setAttribute('aria-label',label);
+  return n;
+}
+function dateKey(date) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()].map((v,i)=>String(v).padStart(i?2:4,'0')).join('-');
+}
+function readState(key,fallback) {
+  try { let raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function setState(key,data) {
+  try { localStorage.setItem(key,JSON.stringify(data)); return ''; }
+  catch { return 'Browser storage is unavailable. This session still works, but changes will not survive a reload.'; }
+}
+function download(name,txt,mime='text/plain;charset=utf-8') {
+  const url=URL.createObjectURL(new Blob([txt],{type:mime}));
+  const a=el('a'); a.href=url; a.download=name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function minor(raw) {
+  const s=String(raw).trim();
+  const m=/^(0|[1-9]\d{0,7})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) throw new Error('Enter a nonnegative amount with up to two decimal places.');
+  return BigInt(m[1])*100n + BigInt((m[2] || '').padEnd(2,'0'));
+}
+function fixedAmount(n) { return String(n/100n)+'.'+String(n%100n).padStart(2,'0'); }
+
+const units={
+  length: {m:[1,'Metre (m)'],km:[1000,'Kilometre (km)'],cm:[.01,'Centimetre (cm)'],mm:[.001,'Millimetre (mm)'],mi:[1609.344,'Mile (mi)'],ft:[.3048,'Foot (ft)'],in:[.0254,'Inch (in)']},
+  mass: {kg:[1,'Kilogram (kg)'],g:[.001,'Gram (g)'],mg:[.000001,'Milligram (mg)'],lb:[.45359237,'Pound (lb)'],oz:[.028349523125,'Ounce (oz)']},
+  volume: {L:[1,'Litre (L)'],mL:[.001,'Millilitre (mL)'],gal:[3.785411784,'US gallon'],cup:[.2365882365,'US cup'],floz:[.0295735295625,'US fluid ounce']},
+  temp: {C:[1,'Celsius (°C)'],F:[1,'Fahrenheit (°F)'],K:[1,'Kelvin (K)']}
+};
+function convert(amount, type, from, to) {
+  const category=units[type];
+  if(!category||!Object.hasOwn(category,from)||!Object.hasOwn(category,to)||!Number.isFinite(amount)) throw new Error('Enter a finite number and valid units.');
+  if(type==='temp'){
+    const k=from==='K'?amount:from==='C'?amount+273.15:(amount-32)*5/9+273.15;
+    if(k< -1e-10) throw new Error('The value is below absolute zero.');
+    if(from===to)return amount;
+    const abs=Math.max(0,k);
+    return to==='K'?abs:to==='C'?abs-273.15:(abs-273.15)*9/5+32;
+  }
+  if(amount<0)throw new Error('Enter zero or a positive value.');
+  const result=amount*(category[from][0]/category[to][0]);
+  if(!Number.isFinite(result))throw new Error('The result is outside the supported range.');
+  return result;
+}
+function fill() {
+  let cat=units[value('type')];
+  for(const id of ['from','to']){
+    byId(id).replaceChildren(...Object.entries(cat).map(([key,[factor,name]])=>{let op=el('option',name);op.value=key;return op;}));
+  }
+  byId('from').selectedIndex=0;byId('to').selectedIndex=1;
+}
+function convertUI() {
+  const box=byId('result'), raw=value('number'), type=value('type'), from=value('from'), to=value('to');
+  box.replaceChildren();
+  if(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) throw new Error('Enter a valid number.');
+  const result=convert(Number(raw),type,from,to);
+  const displayed=new Intl.NumberFormat(undefined,{maximumSignificantDigits:10,notation:result!==0&&Math.abs(result)<1e-5?'scientific':'standard'}).format(result);
+  box.append(el('p',displayed+' '+to,'big'),el('p',raw+' '+units[type][from][1]+' → '+units[type][to][1]));
+}
+function autoConvert(){fail('');try{convertUI();}catch(e){fail(e.message);}}
+fill();autoConvert();handle('convert-form',convertUI);
+on('type','change',()=>{fill();autoConvert();});
+on('from','change',autoConvert);on('to','change',autoConvert);on('number','input',autoConvert);
+on('swap','click',()=>{const f=byId('from'),t=byId('to');[f.value,t.value]=[t.value,f.value];autoConvert();});
+
+</script>
+</body></html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Packing Checklist</title><meta name="description" content="Plan quantities, track packed items and export a trip list."><meta name="theme-color" content="#163b30"><style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f3f4ed;color:#182a22;--b:#cbd3c8;--paper:#fff;--ink:#182a22;--soft:#445a50;--brand:#196244;--muted:#edf4ea}
+*{box-sizing:border-box}body{margin:0}header{background:#163b30;color:#f4f6ed;padding:clamp(1.5rem,6vw,4rem) max(5vw,calc((100vw - 930px)/2));border-bottom:5px solid #bed987}header p{max-width:43rem;margin:.5rem 0 0;line-height:1.5;color:#e1eee8}header h1{font-size:clamp(2rem,6vw,3.6rem);margin:.3rem 0 0;letter-spacing:-.05em}.eyebrow{letter-spacing:.13em;text-transform:uppercase;font-size:.77rem;font-weight:800;color:#c6e489}
+main,footer{max-width:990px;margin:auto;padding:1.5rem 5vw}main{display:grid;gap:1rem}section{background:var(--paper);border:1px solid var(--b);padding:clamp(1rem,3vw,1.55rem);border-radius:16px}h2{font-size:1.28rem;margin:0 0 .7rem}p{line-height:1.5}form,.flow{display:grid;gap:.9rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:.85rem}label{font-weight:650;display:grid;gap:.35rem}button,input,select,textarea{font:inherit}input:not([type=checkbox]),select,textarea{color:var(--ink);background:white;border:1px solid #a9b3aa;border-radius:9px;padding:.63rem .72rem;width:100%;min-height:44px}textarea{resize:vertical;line-height:1.5}button{border:1px solid transparent;background:var(--brand);color:white;padding:.68rem .95rem;cursor:pointer;border-radius:9px;font-weight:700;min-height:44px}button.secondary{background:var(--muted);border-color:#c8d8c8;color:var(--ink)}button[disabled]{opacity:.5;cursor:not-allowed}:focus-visible{outline:3px solid #d17b22;outline-offset:2px}.actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}.helper,footer,.muted{color:var(--soft);font-size:.91rem}.helper{margin:0}.results{display:grid;gap:.5rem;min-height:1.5rem}.results p{margin:.2rem 0}.row{background:#f2f6f0;border:1px solid #dce6dc;border-radius:10px;padding:.75rem;display:flex;align-items:center;justify-content:space-between;gap:.55rem;overflow-wrap:anywhere}.row>span:first-child{min-width:0}.big{font-size:clamp(1.55rem,4vw,2.2rem);font-weight:800;overflow-wrap:anywhere}.error{color:#a32820;font-weight:700;margin:0}.error:empty{display:none}details{margin-top:.7rem}summary{cursor:pointer;min-height:28px}table{border-collapse:collapse;width:100%;text-align:start}caption{text-align:left;margin-bottom:.5rem}th,td{padding:.42rem .32rem;border-bottom:1px solid #dce6dc}td button{padding:.3rem;min-width:28px;min-height:36px}th span{font-size:.7em}input[type=checkbox]{width:1.25rem;height:1.25rem;accent-color:#196244}.habit{min-width:390px}.scroll{overflow:auto}.habit th:first-child{width:42%;min-width:6rem}.habit tr td:first-child{overflow-wrap:anywhere}.done{text-decoration:line-through;color:#42594a}.status{margin:0;font-weight:650}.splitgroup{margin:0;min-width:0;border:1px solid var(--b);padding:.75rem;border-radius:9px}.splitgroup legend{font-weight:700}.list-controls{flex-shrink:0;display:flex;gap:.4rem;align-items:center} @media(max-width:430px){.actions button{flex-grow:1}.row{align-items:flex-start}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;background:#14221c;color:#eff6f1;--b:#486158;--paper:#20352b;--ink:#eff6f1;--soft:#cae0d3;--brand:#86d2aa;--muted:#2b493b}button{color:#12251c}input:not([type=checkbox]),select,textarea{background:#182b22}.row{background:#213e30;border-color:#456559}.error{color:#ffc8c0}.done{color:#b3ccbe}}
+</style></head>
+<body>
+<header><div class="eyebrow">Field Kit / Travel</div><h1>Packing Checklist</h1><p>Plan quantities, track packed items and export a trip list.</p></header>
+<main><section><h2>Plan your bag</h2><form id="pack-form"><div class="grid"><label>Item<input id="item" required maxlength="80" placeholder="Phone charger"></label><label>Quantity<input id="amount" type="number" min="1" max="99" step="1" value="1" required></label></div><div class="actions"><button>Add item</button><button id="starter" class="secondary" type="button">Add essentials</button></div></form></section>
+<section><h2>Your list</h2><p class="status" id="progress" aria-live="polite"></p><div class="results" id="items"></div><p id="notice" class="helper" role="status"></p>
+<div class="actions"><button class="secondary" type="button" id="export">Download checklist</button><button class="secondary" type="button" id="uncheck">Uncheck all</button></div></section>
+<p id="error" class="error" role="alert"></p></main>
+<footer>Works offline. Input is not sent anywhere. Apps that save data use this browser only.</footer>
+<noscript><p>Enable JavaScript to use this tool.</p></noscript>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const value = id => byId(id).value.trim();
+const fail = message => { byId('error').textContent = message || ''; };
+const handle = (id, fn) => byId(id).addEventListener('submit', event => {
+  event.preventDefault(); fail('');
+  try { fn(event); } catch (error) { fail(error.message); }
+});
+const on = (id, type, fn) => byId(id).addEventListener(type, fn);
+function el(tag,text='',cls='') {
+  const n=document.createElement(tag);
+  n.textContent=text;
+  if(cls) n.className=cls;
+  return n;
+}
+function btn(text,action,label='') {
+  const n=el('button',text,'secondary');
+  n.type='button'; n.addEventListener('click',action);
+  if(label)n.setAttribute('aria-label',label);
+  return n;
+}
+function dateKey(date) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()].map((v,i)=>String(v).padStart(i?2:4,'0')).join('-');
+}
+function readState(key,fallback) {
+  try { let raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function setState(key,data) {
+  try { localStorage.setItem(key,JSON.stringify(data)); return ''; }
+  catch { return 'Browser storage is unavailable. This session still works, but changes will not survive a reload.'; }
+}
+function download(name,txt,mime='text/plain;charset=utf-8') {
+  const url=URL.createObjectURL(new Blob([txt],{type:mime}));
+  const a=el('a'); a.href=url; a.download=name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function minor(raw) {
+  const s=String(raw).trim();
+  const m=/^(0|[1-9]\d{0,7})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) throw new Error('Enter a nonnegative amount with up to two decimal places.');
+  return BigInt(m[1])*100n + BigInt((m[2] || '').padEnd(2,'0'));
+}
+function fixedAmount(n) { return String(n/100n)+'.'+String(n%100n).padStart(2,'0'); }
+
+const packingKey='field-kit.packing-list.v1';
+const trip=readState(packingKey,[]);
+let items=Array.isArray(trip)?trip.filter(x=>x&&typeof x.name==='string'&&typeof x.id==='string'&&Number.isInteger(x.q)&&x.q>0&&x.q<100).slice(0,100):[];
+const staples=['ID / passport','Phone charger','Toothbrush','Water bottle','Change of clothes'];
+function totalItems(rows){return rows.reduce((o,r)=>({total:o.total+r.q,packed:o.packed+(r.done?r.q:0)}),{total:0,packed:0});}
+function checklistText(rows){return ['PACKING CHECKLIST',...rows.map(r=>'['+(r.done?'x':' ')+'] '+r.q+' × '+r.name)].join('\n')+'\n';}
+function packSave(){byId('notice').textContent=setState(packingKey,items);}
+function packProgress(){const counts=totalItems(items);byId('progress').textContent=counts.packed+' of '+counts.total+' items packed';}
+function packRender(){
+  const box=byId('items');box.replaceChildren();packProgress();
+  if(!items.length)box.append(el('p','Your packing list is empty.'));
+  for(const row of items){
+    const line=el('div','','row'), left=el('span',row.name+(row.q>1?' × '+row.q:''),row.done?'done':'');
+    const options=el('div','','list-controls'), tick=el('input');
+    tick.type='checkbox';tick.checked=Boolean(row.done);tick.setAttribute('aria-label','Packed '+row.name);
+    tick.addEventListener('change',()=>{row.done=tick.checked;left.classList.toggle('done',tick.checked);packSave();packProgress();});
+    const remove=btn('×',()=>{items=items.filter(x=>x.id!==row.id);packSave();packRender();},'Remove '+row.name);
+    options.append(tick,remove);line.append(left,options);box.append(line);
+  }
+  byId('export').disabled=byId('uncheck').disabled=items.length===0;
+}
+function addItem(name,q){
+  const existing=items.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(existing){if(existing.q+q>99)throw new Error('One item can have at most 99 pieces.');existing.q+=q;existing.done=false;return;}
+  if(items.length>=100)throw new Error('This checklist holds up to 100 different items.');
+  items.push({name,q,id:String(Date.now())+'-'+Math.random().toString(36).slice(2),done:false});
+}
+handle('pack-form',()=>{
+  const name=value('item'), q=Number(value('amount'));
+  if(!name||!Number.isInteger(q)||q<1||q>99)throw new Error('Enter an item and a quantity from 1 to 99.');
+  addItem(name,q);packSave();packRender();byId('item').value='';byId('item').focus();
+});
+on('starter','click',()=>{
+  fail('');const additions=staples.filter(name=>!items.some(r=>r.name.toLowerCase()===name.toLowerCase()));
+  if(items.length+additions.length>100){fail('Not enough space to add the essentials.');return;}
+  for(const name of additions)addItem(name,1);packSave();packRender();
+});
+on('export','click',()=>download('packing-checklist.txt',checklistText(items)));
+on('uncheck','click',()=>{if(!items.some(r=>r.done))return;if(!window.confirm('Uncheck all packed items?'))return;for(const row of items) row.done=false;packSave();packRender();});
+packRender();
+
+</script>
+</body></html>

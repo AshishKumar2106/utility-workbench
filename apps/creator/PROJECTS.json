@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "srt-timeline-offset",
+    "title": "SRT Timeline Offset",
+    "description": "Shift a whole subtitle file earlier or later, then download a corrected SRT."
+  },
+  {
+    "slug": "video-chapter-builder",
+    "title": "Video Chapter Builder",
+    "description": "Turn marker notes into chapter timestamps you can paste into a video description."
+  },
+  {
+    "slug": "voiceover-time-estimator",
+    "title": "Voiceover Time Estimator",
+    "description": "Estimate script runtime at your narration speed, with optional allowance for pauses."
+  },
+  {
+    "slug": "image-resize-compress",
+    "title": "Image Resize & Compress",
+    "description": "Resize photos to fit a width and height, remove embedded photo metadata, and export a new copy."
+  },
+  {
+    "slug": "batch-slug-cleaner",
+    "title": "Batch Slug & Filename Cleaner",
+    "description": "Clean a list of titles into URL slugs or consistent file names, with duplicate names numbered automatically."
+  },
+  {
+    "slug": "utm-link-builder",
+    "title": "UTM Link Builder",
+    "description": "Build a campaign URL while preserving its current query parameters and section link."
+  }
+]

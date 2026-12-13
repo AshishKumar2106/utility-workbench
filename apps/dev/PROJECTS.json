@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "json-formatter",
+    "title": "JSON Tree Formatter",
+    "description": "Validate JSON, clean up indentation, and jump straight to any nested value."
+  },
+  {
+    "slug": "json-diff",
+    "title": "JSON Diff",
+    "description": "Compare two JSON documents by value. Ignore object key order and pinpoint changes by path."
+  },
+  {
+    "slug": "csv-json-converter",
+    "title": "CSV ↔ JSON",
+    "description": "Convert tabular files to JSON records and back, including quoted commas, multiline cells and Unicode."
+  },
+  {
+    "slug": "epoch-converter",
+    "title": "Epoch Converter",
+    "description": "Convert Unix seconds or milliseconds to dates, or turn an ISO date back into a Unix timestamp."
+  },
+  {
+    "slug": "cron-explainer",
+    "title": "Cron Explainer",
+    "description": "Validate a five-field numeric cron schedule and see what every field matches."
+  },
+  {
+    "slug": "readme-maker",
+    "title": "README Maker",
+    "description": "Make a starter GitHub README from your project details, then copy or download it as Markdown."
+  }
+]

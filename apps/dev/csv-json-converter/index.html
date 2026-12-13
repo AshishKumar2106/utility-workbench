@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Convert tabular files to JSON records and back, including quoted commas, multiline cells and Unicode."><title>CSV ↔ JSON</title><style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#f7f7fc;--muted:#b6b8cc;--line:#3b4056;--bg:#14172a;--accent:#b1f3dd}
+body{color:var(--ink);background:#101124;font:16px/1.55 system-ui,sans-serif;margin:0} a{color:var(--accent)} main{width:min(100% - 34px,1000px);margin:clamp(30px,8vw,85px) auto} .eyebrow{font:bold 12px/1.5 ui-monospace,monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)} h1{font-size:clamp(35px,8vw,66px);letter-spacing:-.065em;line-height:1;margin:.2em 0} .lead{max-width:60ch;color:var(--muted);margin:1em 0 1.8em} .panel{border:1px solid var(--line);border-radius:22px;background:var(--bg);padding:clamp(15px,3vw,28px)} .row{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))} label:not(.check){display:grid;gap:5px;font-weight:650} input,select,textarea,button{font:inherit} input:not([type=checkbox]),select,textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;padding:.65em .8em;color:var(--ink);background:#101223} textarea{min-height:10rem;font:14px/1.5 ui-monospace,monospace;resize:vertical} textarea.short{min-height:5rem} button{background:#22283e;border:1px solid #536080;border-radius:999px;padding:8px 16px;color:var(--ink);cursor:pointer} button.primary{background:var(--accent);color:#10261d;border-color:var(--accent);font-weight:750} button:hover{filter:brightness(1.15)} :focus-visible{outline:3px solid #7fe1ff;outline-offset:3px} .actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.check{display:inline-flex;align-items:center;gap:.35em} .muted,footer{color:var(--muted);font-size:.9rem} .status{min-height:1.5em;margin:0 0 8px;color:var(--accent)} .status[data-error=true]{color:#ffbfbf} pre{margin:0;min-height:3em;max-height:36rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--line);background:#101223;border-radius:10px} footer{margin-top:16px} code,pre{font-family:ui-monospace,monospace}
+</style></head><body>
+<main><div class="eyebrow">Developer tools / offline</div><h1>CSV ↔ JSON</h1><p class="lead">Convert tabular files to JSON records and back, including quoted commas, multiline cells and Unicode.</p>
+<section class="panel"><form id="form" novalidate><label>Direction<select id="direction"><option value="csv-json">CSV to JSON</option><option value="json-csv">JSON to CSV</option></select></label>
+<label>Input<textarea id="input" spellcheck="false"></textarea></label><div class="actions"><label class="check"><input id="safe" type="checkbox" checked> Escape spreadsheet formulas in CSV output</label></div>
+<p class="muted">Input CSV must have unique non-empty headers. JSON must be an array of objects with scalar values. CSV cells stay strings; JSON null and missing values become empty cells. With formula protection on, a single quote is prefixed to risky text cells and headers.</p><div class="actions"><button class="primary" type="submit">Convert</button><button id="sample" type="button">Load example</button><button id="copy" type="button">Copy output</button><button id="download" type="button">Download</button></div></form><p id="status" class="status" role="status" aria-live="polite"></p><pre id="output" tabindex="0" aria-label="Output"></pre></section><footer>Runs entirely in this tab. Nothing is uploaded or saved by the app.</footer></main>
+<script id="core">
+function parseCsv(input){
+ const s=input.replace(/^\uFEFF/,'');if(!s)return [];
+ const rows=[];let row=[],field='',state=0,ended=false;
+ function finishField(){row.push(field);field='';state=0}
+ function finishRow(){finishField();rows.push(row);row=[];ended=true}
+ for(let i=0;i<s.length;i++){const c=s[i];ended=false;
+  if(state===1){if(c==='"'){if(s[i+1]==='"'){field+='"';i++}else state=2;}else field+=c;continue}
+  if(c===','){finishField();continue}
+  if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;finishRow();continue;}
+  if(state===2)throw Error('Unexpected character after quoted cell on row '+(rows.length+1)+'.');
+  if(c==='"'){if(field)throw Error('Unexpected quote on row '+(rows.length+1)+'.');state=1;}
+  else field+=c;
+ }
+ if(state===1)throw Error('Unclosed quoted cell on row '+(rows.length+1)+'.');
+ if(!ended)finishRow();return rows;
+}
+function csvToJson(input){
+ const rows=parseCsv(input);if(!rows.length)throw Error('Enter CSV with a header row.');
+ const headers=rows.shift();if(headers.some(x=>!x.trim())||new Set(headers).size!==headers.length)throw Error('Headers must be non-empty and unique.');
+ return rows.map((row,i)=>{if(row.length!==headers.length)throw Error('Row '+(i+2)+' has '+row.length+' cells; expected '+headers.length+'.');return Object.fromEntries(headers.map((h,j)=>[h,row[j]]));});
+}
+function quoteCsv(value,safe){let s=String(value);if(safe&&typeof value!=='number'&&(/^[\t\r\n]/.test(s)||/^\s*[=+@-]/.test(s)))s="'"+s;
+ return /[,"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function jsonToCsv(data,safe=true){
+ if(!Array.isArray(data)||!data.length||data.some(r=>!r||typeof r!=='object'||Array.isArray(r)))throw Error('Enter a non-empty array of JSON objects.');
+ const keys=[...new Set(data.flatMap(Object.keys))];if(!keys.length||keys.some(k=>!k.trim()))throw Error('At least one non-empty key is required; empty keys aren’t supported.');
+ const encodedHeaders=keys.map(k=>quoteCsv(k,safe));if(new Set(encodedHeaders).size!==keys.length)throw Error('Formula escaping creates duplicate header names. Rename conflicting keys before converting.');
+ return [encodedHeaders.join(','),...data.map((row,i)=>keys.map(k=>{
+  const v=Object.hasOwn(row,k)?row[k]:null;if(v!==null&&typeof v==='object')throw Error('Record '+(i+1)+' has a nested value at '+k+'.');
+  return quoteCsv(v??'',safe);
+ }).join(','))].join('\r\n');
+}
+</script><script>
+const by=id=>document.getElementById(id);
+function status(message,error=false){by('status').textContent=message;by('status').dataset.error=error}
+function setup(run,sample,{filename='output.txt',current=()=>by('output').textContent,clear=()=>{}}={}){
+  const safe=()=>{try{run()} catch(e){by('output').textContent='';clear();status(e.message,true)}};
+  by('form').addEventListener('submit',e=>{e.preventDefault();safe()});
+  by('sample').addEventListener('click',()=>{sample();safe()});
+  const copy=document.getElementById('copy');if(copy)copy.addEventListener('click',async()=>{
+    const output=current();if(!output){status('Nothing to copy yet.',true);return}
+    try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(output);status('Copied to clipboard.');}
+    catch{const t=document.createElement('textarea');t.value=output;t.setAttribute('readonly','');t.style.position='fixed';t.style.left='-9999px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();if(ok)status('Copied to clipboard.');else{const selection=getSelection();const range=document.createRange();range.selectNodeContents(by('output'));selection.removeAllRanges();selection.addRange(range);status('Output selected. Press Ctrl+C or use your device’s Copy command.');}}
+  });
+  const down=document.getElementById('download');if(down)down.addEventListener('click',()=>{
+    const output=current();if(!output){status('Nothing to download yet.',true);return}const name=typeof filename==='function'?filename():filename;
+    const href=URL.createObjectURL(new Blob([output],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),2500);status('Download started.');
+  });
+}
+
+let extension='json';
+setup(()=>{
+ const input=by('input').value;const dir=by('direction').value;
+ if(dir==='csv-json'){const rows=csvToJson(input);by('output').textContent=JSON.stringify(rows,null,2);extension='json';status(rows.length+' JSON records.');}
+ else {const rows=JSON.parse(input);by('output').textContent=jsonToCsv(rows,by('safe').checked);extension='csv';status(rows.length+' CSV data rows.');}
+},()=>{if(by('direction').value==='csv-json')by('input').value='id,name,note\r\n1,Asha,"Likes tabs, quotes ""and"" commas"\r\n2,Dev,"Two\nlines"';else by('input').value=JSON.stringify([{id:1,name:'Asha',note:'File "now"'},{id:2,name:'Dev',note:'Two\nlines'}],null,2);},{filename:()=> 'converted.'+extension});
+</script></body></html>
